@@ -1,0 +1,15 @@
+.github/
+vendor/
+archive/
+README.md
+Grow.sgmodule
+Surge/Panel.sgmodule
+Surge/ChinaMobile.sgmodule
+Surge/TikTok.sgmodule
+Surge/TikTok_Surge.sgmodule
+Surge/YouTube.sgmodule
+Surge/jd_price2.sgmodule
+Surge/jdapp_to_union.sgmodule
+QuantumultX/jdapp_to_union.conf
+Auto_join_TF.js
+jd_buy_helper.js

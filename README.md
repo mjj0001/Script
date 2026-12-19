@@ -46,3 +46,11 @@
 <sub>如果这个仓库对你有帮助，欢迎点一个 Star ⭐</sub>
 
 </div>
+
+
+## 本地维护说明 (mjj0001)
+- 第三方脚本已收编到 `vendor/`，模块 script-path 指向本库 raw，避免上游删库 404。
+- `archive/TestFlight.sgmodule`：NSRingo request/response 上游链接已 404，暂归档勿装。
+- `Surge/Panel.sgmodule` 的 WARP信息行已注释：VirgilClyne panel.js 上游 404。
+- 已删除确认失效：warp++.js、warp++referrer.js、Surge/Warp++.sgmodule、dx.js。
+- 上游 githubdulong/Script 每日自动同步（见 .github/workflows/sync-upstream.yml），本地改动文件见 .github/sync-local.txt 不会被覆盖，删除清单见 .github/sync-exclude.txt 不会被加回。

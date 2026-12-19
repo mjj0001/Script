@@ -9,7 +9,7 @@
 skip-proxy = %APPEND% iosapps.itunes.apple.com
 
 [Script]
-{{{CUSTOM_NAME}}} = type=http-request,pattern=https:\/\/testflight\.apple\.com\/v1\/devices$,script-path=https://raw.githubusercontent.com/chavyleung/scripts/master/box/switcher/box.switcher.js,requires-body=1,argument={{{APPIDS}}},script-update-interval=0,timeout=30,engine={{{ENGINE}}}
+{{{CUSTOM_NAME}}} = type=http-request,pattern=https:\/\/testflight\.apple\.com\/v1\/devices$,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/vendor/box.switcher.js,requires-body=1,argument={{{APPIDS}}},script-update-interval=0,timeout=30,engine={{{ENGINE}}}
 内测请求 = type=http-request,pattern=^https?:\/\/testflight\.apple\.com\/,requires-body=1, script-path=https://github.com/NSRingo/TestFlight/releases/latest/download/request.js,timeout=60,engine={{{ENGINE}}}
 内测回应 = type=http-response,pattern=^https?:\/\/testflight\.apple\.com\/,requires-body=1,script-path=https://github.com/NSRingo/TestFlight/releases/latest/download/response.js,,timeout=60,engine={{{ENGINE}}}
 
