@@ -1,0 +1,6 @@
+#!name=飞牛回家路由
+#!desc=把家里网段和 Tailscale 网段纳入 Loon TUN，配合本地规则经飞牛节点回家
+#!author=Muse
+
+[General]
+include-tun = 192.168.5.0/24,100.64.0.0/10
