@@ -16,3 +16,5 @@ jd_buy_helper.js
 Loon/feiniu-include-tun.plugin
 Surge/PDD_CheckIn.js
 Surge/PDD_CheckIn.sgmodule
+Surge/PDD_Manor.js
+Surge/PDD_Manor.sgmodule
