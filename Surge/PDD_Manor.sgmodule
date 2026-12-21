@@ -1,0 +1,12 @@
+#!name=拼多多多多果园
+#!desc=多多果园自动领水浇水：三餐定时领水、滴水壶领水、达标任务领水、好友偷水、自动浇水，每天 07:30/12:30/19:30 执行。导入后开着 Surge 打开微信小程序「拼多多 → 多多果园」一次自动抓 Cookie 与 anti-token（可顺手浇一次水），看到「已更新凭证」通知即成功；被风控拦时重新打开一次小程序刷新凭证。原脚本 xiaotaiye88/qx-jd-scripts（Quantumult X），Surge 转换版。
+#!author=xiaotaiye88（Surge 转换 mjj0001）
+#!arguments=浇水次数:"3",单次水量:"100",最低保留水滴:"200",好友偷水:"true",达标任务:"true",浏览任务:"true"
+#!arguments-desc=浇水次数: 每次执行自动浇水几次，默认 3\n\n单次水量: 单次浇水水量（g），100 或 10，默认 100\n\n最低保留水滴: 水滴低于此值不再浇水，默认 200\n\n好友偷水: 是否自动偷好友水滴。true 开 / false 关\n\n达标任务: 是否自动领取已达标任务的水滴奖励。true 开 / false 关\n\n浏览任务: 是否自动做浏览任务领水。true 开 / false 关
+
+[Script]
+拼多多果园抓凭证 = type=http-request, pattern=^https?:\/\/(?:mobile\.yangkeduo\.com\/|api\.pinduoduo\.com\/api\/), timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_Manor.js
+拼多多多多果园 = type=cron, cronexp="30 7,12,19 * * *", wake-system=1, timeout=600, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_Manor.js, argument=pdd_manor_water_times="{{{浇水次数}}}"&pdd_manor_water_amount="{{{单次水量}}}"&pdd_manor_min_water="{{{最低保留水滴}}}"&pdd_manor_steal_water="{{{好友偷水}}}"&pdd_manor_claim_missions="{{{达标任务}}}"&pdd_manor_do_browse="{{{浏览任务}}}"
+
+[MITM]
+hostname = %APPEND% mobile.yangkeduo.com, api.pinduoduo.com, *.yangkeduo.com
