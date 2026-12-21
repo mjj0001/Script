@@ -14,3 +14,5 @@ QuantumultX/jdapp_to_union.conf
 Auto_join_TF.js
 jd_buy_helper.js
 Loon/feiniu-include-tun.plugin
+Surge/PDD_CheckIn.js
+Surge/PDD_CheckIn.sgmodule
