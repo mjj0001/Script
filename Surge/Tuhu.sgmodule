@@ -1,0 +1,10 @@
+#!name=途虎养车签到
+#!desc=微信小程序「途虎养车」每日签到 +5 积分可抵现，每天 07:17 执行。导入后打开小程序「我的 → 积分中心」自动抓 token，看到通知即成功。原脚本 FoKit、Sliverkiss 修 blackBox、MaYIHEI 适配新接口（2026-12-11 更新），收编自 MaYIHEI/paperclip。
+#!author=FoKit / Sliverkiss / MaYIHEI
+
+[Script]
+途虎养车抓Token = type=http-request, pattern=https:\/\/api\.tuhu\.cn\/User\/(GetMemberSignInInfoAsync|GetRightsList), requires-body=false, max-size=0, timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/Tuhu.js
+途虎养车签到 = type=cron, cronexp="17 7 * * *", wake-system=1, timeout=60, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/Tuhu.js
+
+[MITM]
+hostname = %APPEND% api.tuhu.cn
