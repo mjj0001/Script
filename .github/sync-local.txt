@@ -20,3 +20,5 @@ Surge/PDD_Manor.js
 Surge/PDD_Manor.sgmodule
 Surge/TB_TaoJinBi.js
 Surge/TB_TaoJinBi.sgmodule
+Surge/Tuhu.js
+Surge/Tuhu.sgmodule
