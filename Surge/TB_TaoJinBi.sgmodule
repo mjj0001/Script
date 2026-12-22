@@ -3,8 +3,8 @@
 #!author=weiyongling（Surge 转换 mjj0001）
 
 [Script]
-淘金币抓Cookie = type=http-request, pattern=^https?:\/\/h5api\.m\.taobao\.com\/h5\/mtop\., timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/TB_TaoJinBi.js
+淘金币抓Cookie = type=http-request, pattern=^https?:\/\/(?:h5api\.m|huodong|pages-fast\.m)\.taobao\.com\/, timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/TB_TaoJinBi.js
 淘宝淘金币 = type=cron, cronexp="10 8 * * *", wake-system=1, timeout=300, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/TB_TaoJinBi.js
 
 [MITM]
-hostname = %APPEND% h5api.m.taobao.com
+hostname = %APPEND% h5api.m.taobao.com, huodong.taobao.com, pages-fast.m.taobao.com
