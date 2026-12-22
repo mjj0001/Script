@@ -218,7 +218,7 @@ function fetchReq(url, method, body) {
 }
 function mtopSign(dataStr) {
     const tk = token();
-    if (!tk) throw new Error("cookie 缺少 _m_h5_tk，请重新抓取");
+    // 无 token 时空串签名，服务端会下发新 token
     const t = String(Date.now());
     const sign = md5(tk + "&" + t + "&" + APP_KEY + "&" + dataStr);
     return { t: t, sign: sign };
@@ -263,7 +263,7 @@ async function refreshTk() {
 async function signFlow(lines) {
     const calExtra = { valueType: "original", jsonpIncPrefix: "tbbe", type: "originaljsonp", callback: "mtopjsonptbbe1" };
     const cal = await mtopGet("mtop.coingame.sign.calendar.pure.pc", '{"bizCode":"taoCoin","subBizCode":"coinTown"}', calExtra);
-    const today = String(new Date().toISOString().slice(0, 10)).replace(/-/g, "");
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, ""); // 北京时间
     let signed = false, coin = "";
     const jd = (cal && cal.data) || {};
     const walk = o => {
@@ -400,8 +400,9 @@ async function visitUrl(url) {
 // ---------------- 主流程 ----------------
 async function main() {
     const lines = [];
+    if (new Date().getHours() === 8) await sleep(Math.random() * 300000); // 定时随机延迟0-5分钟
     const raw = $prefs.valueForKey(KEY) || "";
-    if (!raw || raw.indexOf("_m_h5_tk=") < 0) {
+    if (!raw) {
         $notify("淘金币❗️", "未获取到 cookie", "开启抓 cookie 重写，打开手机淘宝-淘金币一次");
         $done(); return;
     }
@@ -436,7 +437,7 @@ async function main() {
             const ok = (((r.ret || [])[0]) || "").indexOf("SUCCESS") >= 0;
             lines.push("  第" + (i + 1) + "次: " + (ok ? "✅" : ((r.ret || [])[0] || "失败")));
             if (!ok) break;
-            await sleep(1800);
+            await sleep(1500 + Math.random() * 2000);
         }
     }
     // 2) 跳转类：访问页面 → trigger
@@ -448,7 +449,7 @@ async function main() {
         const r = await triggerScene(it);
         const ok = (((r.ret || [])[0]) || "").indexOf("SUCCESS") >= 0;
         lines.push("任务[" + title + "] trigger " + (ok ? "✅" : ((r.ret || [])[0] || "")));
-        await sleep(1800);
+        await sleep(1500 + Math.random() * 2000);
     }
     // 3) 再查询 → 领取待领奖
     const q2 = await queryScene();
@@ -464,7 +465,7 @@ async function main() {
             scan(md);
             coinSum += amt;
             lines.push("领奖[" + taskTitle(it) + "] " + (ok ? "+" + (amt || "?") + " 金币✅" : ((r.ret || [])[0] || "")));
-            await sleep(1800);
+            await sleep(1500 + Math.random() * 2000);
         }
         if (coinSum) lines.push("本轮领取合计 +" + coinSum + " 金币");
     }
@@ -482,7 +483,8 @@ async function main() {
         if (amt) balance = "（余额 " + amt[1] + " 金币）";
     } catch (e) {}
     console.log("[tb] " + lines.join(" | "));
-    $notify("淘金币签到任务", "完成✅ " + balance, lines.slice(0, 6).join("\n"));
+    const head = lines.filter(l => /签到|合计|进度/.test(l)); const rest = lines.filter(l => head.indexOf(l) < 0);
+    $notify("淘金币签到任务", "完成✅ " + balance, head.concat(rest).slice(0, 8).join("\n"));
     $done();
 }
 
