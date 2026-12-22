@@ -305,7 +305,7 @@ function GetCookie() {
             $.log(`blackbox: ${headers['blackbox']}`);
         }
         // 适配新接口: GetMemberSignInInfoAsync 或 GetRightsList
-        if (/User\/(GetMemberSignInInfoAsync|GetRightsList|GetUserCurrentAndNextGradeInfo)/.test($request.url) && $.newToken && !new RegExp($.newToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test($.token)) {
+        if ($.newToken && $.newToken.length > 20 && !new RegExp($.newToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test($.token)) {
             $.tokenArr.push($.newToken);
             $.log(`开始新增用户数据 ${$.newToken}`);
             $.setdata($.toStr($.tokenArr), 'tuhu_token');
