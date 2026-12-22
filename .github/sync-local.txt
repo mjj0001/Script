@@ -23,3 +23,4 @@ Surge/TB_TaoJinBi.sgmodule
 Surge/Tuhu.js
 Surge/Tuhu.sgmodule
 Surge/Tuhu2.sgmodule
+Surge/Tuhu2.js
