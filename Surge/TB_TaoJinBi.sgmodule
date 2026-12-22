@@ -1,0 +1,10 @@
+#!name=淘宝淘金币签到任务
+#!desc=淘金币每日自动签到+做任务+领奖，每天 08:10 执行。导入后开着 Surge 打开手机淘宝「我的 → 淘金币」一次自动抓 Cookie，看到「Cookie 获取成功」通知即成功；Cookie 失效（约1~2周）脚本会通知，重新打开一次淘金币页即可。原脚本 weiyongling（Quantumult X），Surge 转换版。
+#!author=weiyongling（Surge 转换 mjj0001）
+
+[Script]
+淘金币抓Cookie = type=http-request, pattern=^https?:\/\/h5api\.m\.taobao\.com\/h5\/mtop\., timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/TB_TaoJinBi.js
+淘宝淘金币 = type=cron, cronexp="10 8 * * *", wake-system=1, timeout=300, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/TB_TaoJinBi.js
+
+[MITM]
+hostname = %APPEND% h5api.m.taobao.com
