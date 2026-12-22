@@ -24,3 +24,8 @@ Surge/Tuhu.js
 Surge/Tuhu.sgmodule
 Surge/Tuhu2.sgmodule
 Surge/Tuhu2.js
+Surge/Unicom10010.js
+Surge/Unicom10010.sgmodule
+Surge/JD_TrialBean.js
+Surge/JD_CookieCapture.js
+Surge/JD_TrialBean.sgmodule
