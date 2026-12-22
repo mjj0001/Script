@@ -443,7 +443,7 @@ function pushNtfy(body, title, onOk) {
       pset(String(now1), "jd_cklock_" + pin);
       pset(sig, "jd_devsig_" + pin);
       needCk = true;
-      doNotify("JD 设备指纹", pin, isFull ? "完整行 " + ckLine.length + "B" : "短 Cookie");
+      /* 静默抓取不通知 */
       log((isFull ? "推送完整指纹" : "推送短CK") + ": " + pin);
     } else {
       log("推送锁内(30s)，跳过: " + pin);
@@ -463,7 +463,7 @@ function pushNtfy(body, title, onOk) {
       pset(String(now2), "jd_wslock_" + wp);
       pset(wsSig, "jd_wssig_" + wp);
       needWs = true;
-      doNotify("JD WSKEY", wp, "wskey=" + wskey.substring(0, 30) + "...");
+      /* wskey 每请求轮换，静默抓取不通知 */
       log("推送 wskey: " + wp);
     } else {
       log("wskey 推送锁内(30s)，跳过: " + wp);
