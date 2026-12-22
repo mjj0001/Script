@@ -18,3 +18,5 @@ Surge/PDD_CheckIn.js
 Surge/PDD_CheckIn.sgmodule
 Surge/PDD_Manor.js
 Surge/PDD_Manor.sgmodule
+Surge/TB_TaoJinBi.js
+Surge/TB_TaoJinBi.sgmodule
