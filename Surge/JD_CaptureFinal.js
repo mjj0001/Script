@@ -437,8 +437,11 @@ function pushNtfy(body, title, onOk) {
     } else if (now1 - failAt < 600000) {
       // 上次推送失败，10 分钟冷却防止失败循环轰 ntfy（限流/断网时保命）
       log("上次推送失败(10 分钟冷却)，跳过: " + pin);
+    } else if (sig === lastSig) {
+      log("Cookie 未变化，跳过通知: " + pin);
     } else if (now1 - ckLock > 30000) {
       pset(String(now1), "jd_cklock_" + pin);
+      pset(sig, "jd_devsig_" + pin);
       needCk = true;
       doNotify("JD 设备指纹", pin, isFull ? "完整行 " + ckLine.length + "B" : "短 Cookie");
       log((isFull ? "推送完整指纹" : "推送短CK") + ": " + pin);
@@ -453,8 +456,12 @@ function pushNtfy(body, title, onOk) {
     syncCookiesWS(wp, wsLine);
     var wsLock = parseInt(pget("jd_wslock_" + wp)) || 0;
     var now2 = nowMs();
-    if (now2 - wsLock > 30000) {
+    var wsSig = hash(wsLine), lastWsSig = pget("jd_wssig_" + wp);
+    if (wsSig === lastWsSig) {
+      log("wskey 未变化，跳过通知: " + wp);
+    } else if (now2 - wsLock > 30000) {
       pset(String(now2), "jd_wslock_" + wp);
+      pset(wsSig, "jd_wssig_" + wp);
       needWs = true;
       doNotify("JD WSKEY", wp, "wskey=" + wskey.substring(0, 30) + "...");
       log("推送 wskey: " + wp);
