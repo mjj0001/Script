@@ -1,0 +1,10 @@
+#!name=中国联通签到
+#!desc=每日签到+月签礼+浏览任务+通通乡村，打开联通 App 首页/签到页自动抓凭证，每天 08:15 自动执行
+#!system=ios
+
+[Script]
+联通凭证抓取 = type=http-request,pattern=^https?://(loginxx|m\.client|activity|act)\.10010\.com/,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/Unicom10010.js
+中国联通签到 = type=cron,cronexp=15 8 * * *,wake-system=1,timeout=600,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/Unicom10010.js
+
+[MITM]
+hostname = %APPEND% loginxx.10010.com, m.client.10010.com, activity.10010.com, act.10010.com
