@@ -394,7 +394,59 @@ async function runManorFlows(state, lines) {
 
   const c201802Summary = { count: 0, water: 0, browseDone: 0, browseWater: 0, browseDeferred: false, err: '' };
 
-  // 2) 三餐领水 (37265) + 气泡领水 (200263)
+  // 2) 自动浇水（先浇水保底，领水撞风控也不影响浇水）（真人间隔节奏 + 递增 last_stay_time）
+  if (waterTimes > 0 && !state.riskTripped) {
+    let wateredCnt = 0;
+    let waterErr = '';
+    for (let i = 0; i < waterTimes; i++) {
+      if (state.waterAmount - perCost < minWater) break;
+      if (i > 0) await humanDelay(2500, 4500);
+      try {
+        const wRes = await manorPost('/manor/water/cost', {
+          screen_token: '',
+          atw: i > 0,
+          location_auth: false,
+          last_stay_time: staySeconds(state),
+          can_trigger_random_mission: false,
+          product_scene: 0,
+          minor: false,
+          mission_type: 0,
+          cost_water_amount: perCost,
+          merge_cost: true,
+          fun_id: 'wechat_app_home',
+          lower_end_device: false,
+          cost_water_competition_in_scene_icon: false,
+          is_small_screen: true,
+        }, state);
+        if (wRes.error_code || wRes.error_msg) {
+          waterErr = String(wRes.error_msg || wRes.error_code);
+          checkRisk(wRes, state);
+          break;
+        }
+        wateredCnt++;
+        if (validWater(wRes.now_water_amount)) state.waterAmount = Number(wRes.now_water_amount);
+        if (wRes.product) product = wRes.product;
+      } catch (e) {
+        waterErr = e && e.message ? e.message : String(e);
+        break;
+      }
+    }
+    if (wateredCnt > 0) {
+      lines.push('🚿 浇水: ' + wateredCnt + ' 次 (共 ' + (wateredCnt * perCost) + 'g)');
+    } else if (waterErr) {
+      lines.push('⚠️ 浇水受阻: ' + waterErr);
+    } else {
+      lines.push('ℹ️ 浇水: 剩余水滴 ' + state.waterAmount + 'g，保留阈值 ' + minWater + 'g');
+    }
+
+    // 浇水后复检 201802（领取因本次浇水刚达标的节点奖励）
+    if (claimMissions && !state.riskTripped) {
+      await claim201802Ready(state, c201802Summary);
+    }
+  }
+
+
+  // 3) 三餐领水 (37265) + 气泡领水 (200263)
   if (claimMissions) {
     const m37265 = info.mission_list && info.mission_list['37265'];
     let mealAttempted = false;
@@ -454,7 +506,7 @@ async function runManorFlows(state, lines) {
       await humanDelay(2000, 3500);
     }
 
-    // 3) 每日打卡(36069) + 免费化肥(37210) + 免费水滴(36155) + 储水罐(201763) + 其他达标任务
+    // 4) 每日打卡(36069) + 免费化肥(37210) + 免费水滴(36155) + 储水罐(201763) + 其他达标任务
     const dailyParts = [];
     const nowEpoch = Math.floor(Date.now() / 1000);
     const ssrMissions = info.mission_list || {};
@@ -510,6 +562,7 @@ async function runManorFlows(state, lines) {
 
     const m36155 = ssrMissions['36155'];
     if (
+      false && // 2026-12-22 跳过免费水滴(36155)：多次在此步触发风控10018熔断
       !state.riskTripped &&
       m36155 &&
       Number(m36155.finished_count || 0) < Number(m36155.max_count || 3) &&
@@ -633,59 +686,8 @@ async function runManorFlows(state, lines) {
 
     lines.push('🎁 每日任务: ' + (dailyParts.length ? dailyParts.join(' / ') : '暂无可领'));
 
-    // 4) 闯关领水 (201802) - 浇水前先领已达标项
+    // 5) 闯关领水 (201802) - 浇水前先领已达标项
     if (!state.riskTripped) {
-      await claim201802Ready(state, c201802Summary);
-    }
-  }
-
-  // 5) 自动浇水（真人间隔节奏 + 递增 last_stay_time）
-  if (waterTimes > 0 && !state.riskTripped) {
-    let wateredCnt = 0;
-    let waterErr = '';
-    for (let i = 0; i < waterTimes; i++) {
-      if (state.waterAmount - perCost < minWater) break;
-      if (i > 0) await humanDelay(2500, 4500);
-      try {
-        const wRes = await manorPost('/manor/water/cost', {
-          screen_token: '',
-          atw: i > 0,
-          location_auth: false,
-          last_stay_time: staySeconds(state),
-          can_trigger_random_mission: false,
-          product_scene: 0,
-          minor: false,
-          mission_type: 0,
-          cost_water_amount: perCost,
-          merge_cost: true,
-          fun_id: 'wechat_app_home',
-          lower_end_device: false,
-          cost_water_competition_in_scene_icon: false,
-          is_small_screen: true,
-        }, state);
-        if (wRes.error_code || wRes.error_msg) {
-          waterErr = String(wRes.error_msg || wRes.error_code);
-          checkRisk(wRes, state);
-          break;
-        }
-        wateredCnt++;
-        if (validWater(wRes.now_water_amount)) state.waterAmount = Number(wRes.now_water_amount);
-        if (wRes.product) product = wRes.product;
-      } catch (e) {
-        waterErr = e && e.message ? e.message : String(e);
-        break;
-      }
-    }
-    if (wateredCnt > 0) {
-      lines.push('🚿 浇水: ' + wateredCnt + ' 次 (共 ' + (wateredCnt * perCost) + 'g)');
-    } else if (waterErr) {
-      lines.push('⚠️ 浇水受阻: ' + waterErr);
-    } else {
-      lines.push('ℹ️ 浇水: 剩余水滴 ' + state.waterAmount + 'g，保留阈值 ' + minWater + 'g');
-    }
-
-    // 浇水后复检 201802（领取因本次浇水刚达标的节点奖励）
-    if (claimMissions && !state.riskTripped) {
       await claim201802Ready(state, c201802Summary);
     }
   }
