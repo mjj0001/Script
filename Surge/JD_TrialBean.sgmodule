@@ -3,7 +3,7 @@
 #!system=ios
 
 [Script]
-京东Cookie抓取 = type=http-request,pattern=^https?://[a-z0-9.-]*\.jd\.com/,requires-body=0,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_CookieCapture.js
+京东Cookie抓取 = type=http-request,pattern=^https?://[a-z0-9.-]*\.jd\.com/,requires-body=0,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_CookieCapture2.js
 京东试用领京豆 = type=cron,cronexp=17 9,16 * * *,wake-system=1,timeout=600,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_TrialBean.js
 
 [MITM]
