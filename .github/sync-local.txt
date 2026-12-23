@@ -29,3 +29,5 @@ Surge/Unicom10010.sgmodule
 Surge/JD_TrialBean.js
 Surge/JD_CookieCapture.js
 Surge/JD_TrialBean.sgmodule
+Surge/JD_TrialBean17.js
+Surge/JD_TrialBeanFinal10.sgmodule
