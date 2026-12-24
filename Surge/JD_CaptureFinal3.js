@@ -33,6 +33,14 @@ function getNtfyUrl() { return null; // Surge版禁用外推
 }
 
 // ==================== BoxJs 短 Cookie 同步（本机圈X任务用，保持 pt_key+pt_pin 短格式） ====================
+function samePin(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return dec(a) === dec(b);
+}
+function extractPinFromCookie(c) { return (String(c || "").match(/pt_pin=([^;]+)/) || [])[1] || ""; }
+function extractPinFromWs(w) { return (String(w || "").match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || ""; }
+
 function syncCookiesJD(pin, ckLine) {
   if (!pin || !ckLine) return;
   var raw = "[]";
@@ -41,8 +49,10 @@ function syncCookiesJD(pin, ckLine) {
   if (!Array.isArray(arr)) arr = [];
   var hit = false;
   for (var i = 0; i < arr.length; i++) {
-    var c = (arr[i] && arr[i].cookie) || "";
-    if (c.indexOf("pt_pin=" + pin + ";") >= 0 || c.indexOf("pt_pin=" + encodeURIComponent(pin) + ";") >= 0) {
+    if (!arr[i] || typeof arr[i] !== "object") continue;
+    var cPin = extractPinFromCookie(arr[i].cookie);
+    var wPin = extractPinFromWs(arr[i].wskey);
+    if (samePin(cPin, pin) || samePin(wPin, pin)) {
       arr[i].cookie = ckLine; hit = true; break;
     }
   }
@@ -56,14 +66,16 @@ function syncCookiesWS(pin, wsLine) {
   try { raw = $persistentStore.read("CookiesJD") || "[]"; } catch (_) {}
   var arr; try { arr = JSON.parse(raw); } catch (_) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
-  var wsVal = (wsLine.match(/wskey=([^;]+)/) || [])[1] || "";
-  var hit = false, i = 0, encPin = encodeURIComponent(pin || "");
-  for (; i < arr.length; i++) {
-    var c = (arr[i] && arr[i].cookie) || "";
-    var ew = (arr[i] && arr[i].wskey) || "";
-    var byPin = pin && (c.indexOf("pt_pin=" + pin + ";") >= 0 || c.indexOf("pt_pin=" + encPin + ";") >= 0);
-    var byWs = wsVal && ew.indexOf(wsVal) >= 0;
-    if (byPin || byWs) { if (typeof arr[i] === "object") arr[i].wskey = wsLine; hit = true; break; }
+  var wsVal = (wsLine.match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || "";
+  var hit = false;
+  for (var i = 0; i < arr.length; i++) {
+    if (!arr[i] || typeof arr[i] !== "object") continue;
+    var cPin = extractPinFromCookie(arr[i].cookie);
+    var wPin = extractPinFromWs(arr[i].wskey);
+    var ew = arr[i].wskey || "";
+    var byPin = pin && (samePin(cPin, pin) || samePin(wPin, pin));
+    var byWs = wsVal && ew.indexOf("wskey=" + wsVal) >= 0;
+    if (byPin || byWs) { arr[i].wskey = wsLine; hit = true; break; }
   }
   if (!hit) arr.push({ cookie: "", wskey: wsLine });
   try { $persistentStore.write(JSON.stringify(arr), "CookiesJD"); } catch (_) {}
@@ -401,7 +413,7 @@ function pushNtfy(body, title, onOk) {
   var ptPin = (cookie.match(/pt_pin=([^;]+)/) || [])[1] || "";
   var ptKey = (cookie.match(/pt_key=([^;]+)/) || [])[1] || "";
   var rawPin = (cookie.match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || "";
-  var wskey = (cookie.match(/wskey=([^;]+)/) || [])[1] || "";
+  var wskey = (cookie.match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || "";
   var pin = ptPin || rawPin;
 
   log("pin=" + (pin || "?") + " pt_key=" + (ptKey ? "有" : "无") + " wskey=" + (wskey ? "有" : "无"));
@@ -451,7 +463,7 @@ function pushNtfy(body, title, onOk) {
   }
 
   if (wskey && rawPin) {
-    wp = pin || "unknown";
+    wp = rawPin || ptPin || "unknown";
     wsLine = "pin=" + wp + ";wskey=" + wskey + ";";
     syncCookiesWS(wp, wsLine);
     var wsLock = parseInt(pget("jd_wslock_" + wp)) || 0;

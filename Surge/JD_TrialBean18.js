@@ -5,17 +5,37 @@ if (typeof clearInterval === 'undefined') { var clearInterval = function(){}; }
 const $task = { fetch: (o) => new Promise((resolve, reject) => {
   const cb = (error, response, data) => {
     if (error) { reject({ error: String(error) }); return; }
-    const headers = {}; const rh = (response && response.headers) || {};
-    for (const k in rh) headers[k] = rh[k];
-    const sc = rh['Set-Cookie'] || rh['set-cookie'];
-    if (sc) headers['Set-Cookie'] = Array.isArray(sc) ? sc.join('\n') : sc;
+    const headers = {};
+    const rh = (response && response.headers) || {};
+    if (Array.isArray(rh)) {
+      const sc = [];
+      for (let i = 0; i < rh.length; i++) {
+        const it = rh[i];
+        if (!it || !it.field) continue;
+        const f = String(it.field), v = String(it.value == null ? '' : it.value);
+        if (f.toLowerCase() === 'set-cookie') sc.push(v);
+        else headers[f] = v;
+      }
+      if (sc.length) headers['Set-Cookie'] = sc.join('\n');
+    } else {
+      for (const k in rh) headers[k] = rh[k];
+      const sc = rh['Set-Cookie'] || rh['set-cookie'];
+      if (sc) headers['Set-Cookie'] = Array.isArray(sc) ? sc.join('\n') : sc;
+    }
     resolve({ statusCode: response && response.status, headers, body: data });
   };
-  const opt = { url: o.url, headers: o.headers || {}, body: o.body, 'auto-redirect': false, 'auto-cookie': false };
+  const opt = {
+    url: o.url,
+    headers: o.headers || {},
+    timeout: o.timeout || 30,
+    'auto-redirect': false,
+    'auto-cookie': false,
+    'full-header-mode': true
+  };
+  if (o.body !== undefined && o.body !== null) opt.body = o.body;
   if ((o.method || 'GET').toUpperCase() === 'POST') $httpClient.post(opt, cb); else $httpClient.get(opt, cb);
 })};
 const $prefs = { valueForKey: (k) => $persistentStore.read(k), setValueForKey: (v, k) => $persistentStore.write(v, k) };
-const $notify = (t, s, b) => $notification.post(t, s || '', b || '');
 /**
  * 京东试用频道领京豆 (jd_trial_bean) — 京东「1分购 / 试用」活动页任务全自动领取
  *
@@ -611,6 +631,13 @@ function cookiesLocal() {
         for (var i = 0; i < arr.length; i++) {
           if (arr[i] && arr[i].cookie) addCookie(out, seen, arr[i].cookie);
         }
+        for (var j = 0; j < arr.length; j++) {
+          var w = arr[j] && arr[j].wskey;
+          if (!w) continue;
+          var wp = (String(w).match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || '';
+          var wk = (String(w).match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || '';
+          if (wp && wk) addCookie(out, seen, 'pt_key=expired;pt_pin=' + wp + ';');
+        }
       }
     } catch (_) {}
   } else {
@@ -828,24 +855,48 @@ function jdIosUa() {
   var model = 8 + Math.floor(Math.random() * 6);
   return 'jdapp;iPhone;10.0.4;' + iosV + ';' + rnd(40) + ';network/wifi;ADID/' + rnd(40).toUpperCase() + ';model/iPhone' + model + ',1;addressid/' + rnd(10).replace(/[a-z]/g, '3') + ';appBuild/167707;jdSupportDarkMode/0;Mozilla/5.0 (iPhone; CPU iPhone OS ' + iosV.replace(/\./g, '_') + ' like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148;supportJDSHWK/1';
 }
+function safeDecPin(p) {
+  p = String(p || '').trim();
+  try { return decodeURIComponent(p); } catch (_) { return p; }
+}
+function samePin(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  return safeDecPin(a) === safeDecPin(b);
+}
+function cookiePin(p) {
+  p = String(p || '').trim();
+  if (!p) return '';
+  return /^[\x21-\x7e]+$/.test(p) ? p : encodeURIComponent(p);
+}
 async function wskeyConvert(pin, wskey, log) {
   var GEN_BODY = 'body=%7B%22to%22%3A%22https%3A//plogin.m.jd.com/jd-mlogin/static/html/appjmp_blank.html%22%7D';
+  var encPin = cookiePin(pin);
   // tokenKey="xxx" 是接口的失败信号（原版实现重试+换UA），最多试 3 次
   for (var attempt = 0; attempt < 3; attempt++) {
+  if (attempt > 0) await sleep(1500);
   var UA2 = jdIosUa();
-  var H = { 'Cookie': 'pin=' + pin + ';wskey=' + wskey + ';', 'User-Agent': UA2, 'accept-language': 'zh-Hans-CN;q=1, en-CN;q=0.9', 'Content-Type': 'application/x-www-form-urlencoded;' };
+  var H = { 'Cookie': 'pin=' + encPin + ';wskey=' + wskey + ';', 'User-Agent': UA2, 'accept-language': 'zh-Hans-CN;q=1, en-CN;q=0.9', 'Content-Type': 'application/x-www-form-urlencoded' };
   try {
     var url = 'https://api.m.jd.com/client.action?functionId=genToken&' + jdGetSign('{"url": "https://plogin.m.jd.com/jd-mlogin/static/html/appjmp_blank.html"}');
     var r = await http('POST', url, H, GEN_BODY);
-    var tk = null;
-    try { tk = JSON.parse(r.body).tokenKey; } catch (_) {}
-    if (!tk || tk === __wskey_x + __wskey_x + __wskey_x) { log('genToken 第' + (attempt + 1) + '次未返回 tokenKey: ' + String(r.body).slice(0, 60)); continue; }
-    var r2 = await http('GET', 'https://un.m.jd.com/cgi-bin/app/appjmp?tokenKey=' + encodeURIComponent(tk) + '&to=' + encodeURIComponent('https://plogin.m.jd.com/cgi-bin/m/thirdapp_auth_page') + '&client_type=android&appid=879&appup_type=1', { 'User-Agent': UA2, 'Accept': '*/*' });
-    var hs = '';
-    try { hs = JSON.stringify(r2.headers || {}); } catch (_) { hs = String(r2.headers); }
-    var km = hs.match(/pt_key=([^;"\\]+)/), pm = hs.match(/pt_pin=([^;"\\]+)/);
-    if (!km) { log('appjmp 未下发 pt_key (HTTP ' + r2.status + ')'); continue; }
-    return 'pt_key=' + km[1] + ';pt_pin=' + (pm ? pm[1] : pin) + ';';
+    var gdata = null, tk = null;
+    try { gdata = JSON.parse(r.body); tk = gdata && gdata.tokenKey; } catch (_) {}
+    if (!tk || tk === __wskey_x + __wskey_x + __wskey_x) { log('genToken 第' + (attempt + 1) + '次未返回 tokenKey (HTTP ' + r.status + '): ' + String(r.body).slice(0, 80)); continue; }
+    var jmpBase = (gdata && gdata.url) || 'https://un.m.jd.com/cgi-bin/app/appjmp';
+    var r2 = await http('GET', jmpBase + '?tokenKey=' + encodeURIComponent(tk) + '&to=' + encodeURIComponent('https://plogin.m.jd.com/cgi-bin/m/thirdapp_auth_page') + '&client_type=android&appid=879&appup_type=1', { 'User-Agent': UA2, 'Accept': '*/*' });
+    var scRaw = headerGet(r2.headers, 'set-cookie');
+    var hs = scRaw ? String(scRaw) : '';
+    if (!hs) {
+      try { hs = JSON.stringify(r2.headers || {}); } catch (_) { hs = String(r2.headers); }
+    }
+    var km = hs.match(/pt_key=([^;,\s"\\]+)/), pm = hs.match(/pt_pin=([^;,\s"\\]+)/);
+    if (!km || !km[1]) {
+      var names = (hs.match(/(?:^|[\n,])\s*([A-Za-z0-9_]+)=/g) || []).map(function (s) { return s.replace(/^[\n,\s]+|=$/g, ''); }).join(',');
+      log('appjmp 未下发 pt_key (HTTP ' + r2.status + ', cookies=[' + names + '])');
+      continue;
+    }
+    return 'pt_key=' + km[1] + ';pt_pin=' + (pm && pm[1] ? pm[1] : encPin) + ';';
   } catch (e) { log('wskey 兑换异常: ' + String((e && e.message) || e).slice(0, 70)); continue; }
   }
   return null;
@@ -856,17 +907,21 @@ function wskeyFromStore(pin) {
     var arr = JSON.parse(getConf('CookiesJD', '[]'));
     if (Array.isArray(arr)) for (var i = 0; i < arr.length; i++) {
       var it = arr[i]; if (!it) continue;
-      var wm = String(it.wskey || '').match(/wskey=([^;]+)/);
+      var wm = String(it.wskey || '').match(/(?:^|;\s*)wskey=([^;]+)/);
       if (!wm) continue;
       var ckPin = (String(it.cookie || '').match(/pt_pin=([^;]+)/) || [])[1] || '';
-      var wsPin = (String(it.wskey).match(/pin=([^;]+)/) || [])[1] || '';
-      if (ckPin === pin || wsPin === pin || it.pin === pin) return { pin: pin, wskey: wm[1] };
+      var wsPin = (String(it.wskey).match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || '';
+      if (samePin(ckPin, pin) || samePin(wsPin, pin) || samePin(it.pin, pin)) {
+        return { pin: wsPin || ckPin || it.pin || pin, wskey: wm[1] };
+      }
     }
   } catch (_) {}
   // 2) 备选独立键 JD_WSKEYS=[{"pin":..,"wskey":..}]
   try {
     var arr2 = JSON.parse(getConf('JD_WSKEYS', '[]'));
-    if (Array.isArray(arr2)) for (var j = 0; j < arr2.length; j++) if (arr2[j] && arr2[j].pin === pin && arr2[j].wskey) return arr2[j];
+    if (Array.isArray(arr2)) for (var j = 0; j < arr2.length; j++) {
+      if (arr2[j] && samePin(arr2[j].pin, pin) && arr2[j].wskey) return arr2[j];
+    }
   } catch (_) {}
   return null;
 }
@@ -939,7 +994,7 @@ async function ensureLogin(cookieStr, pin, log) {
   var wk = wskeyFromStore(pin);
   if (!wk) throw new Error('Cookie 已过期（pt_key 失效，wl=97）：请更新 BoxJS CookiesJD 的 cookie，或配置 wskey 抓取（JD_WSKEYS）后自动兑换');
   log('pt_key 已失效，用 wskey 兑换新 pt_key…');
-  var fresh = await wskeyConvert(pin, wk.wskey, log);
+  var fresh = await wskeyConvert(wk.pin || pin, wk.wskey, log);
   if (!fresh) throw new Error('wskey 兑换 pt_key 失败（wskey 可能也已失效，请重新抓取）');
   ptSave(pin, fresh);
   log('wskey 兑换成功，新 pt_key 已缓存（2小时）');
@@ -1186,7 +1241,7 @@ async function main() {
   var subtitle = pendingTotal > 0 ? '有待领' + pendingTotal + '京豆，点击去App领取' : '';
   var detail = all.join('\n\n');
   try { if (typeof $notify !== 'undefined') $notify(title, subtitle, detail, pendingTotal > 0 ? { 'open-url': JUMP_URL } : undefined); } catch (_) {}
-  try { if (typeof $notification !== 'undefined') $notification.post(title, subtitle, detail, { url: pendingTotal > 0 ? JUMP_URL : undefined }); } catch (_) {}
+  try { if (typeof $notification !== 'undefined') $notification.post(title, subtitle, detail, pendingTotal > 0 ? { url: JUMP_URL } : undefined); } catch (_) {}
   if (NTFY_TOPIC && NTFY_TOPIC !== 'false') {
     try {
       await http('POST', 'https://ntfy.sh/' + NTFY_TOPIC, { 'Title': encodeURIComponent(title), 'Content-Type': 'text/plain' }, detail);
