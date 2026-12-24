@@ -923,6 +923,19 @@ function wskeyFromStore(pin) {
       if (arr2[j] && samePin(arr2[j].pin, pin) && arr2[j].wskey) return arr2[j];
     }
   } catch (_) {}
+  // 3) 备选独立键 wskeyList=[{"userName":..,"cookie":"pin=..;wskey=..;"}]（兼容 JDWSKey.sgmodule）
+  try {
+    var arr3 = JSON.parse(getConf('wskeyList', '[]'));
+    if (Array.isArray(arr3)) for (var k = 0; k < arr3.length; k++) {
+      var it3 = arr3[k]; if (!it3) continue;
+      var wm3 = String(it3.cookie || '').match(/(?:^|;\s*)wskey=([^;]+)/);
+      if (!wm3) continue;
+      var wp3 = (String(it3.cookie || '').match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || '';
+      if (samePin(wp3, pin) || samePin(it3.userName, pin)) {
+        return { pin: wp3 || it3.userName || pin, wskey: wm3[1] };
+      }
+    }
+  } catch (_) {}
   return null;
 }
 function ptKeyK(pin) { return 'jd_trial_pt_' + pin; }

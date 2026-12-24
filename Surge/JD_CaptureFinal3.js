@@ -42,32 +42,34 @@ function extractPinFromCookie(c) { return (String(c || "").match(/pt_pin=([^;]+)
 function extractPinFromWs(w) { return (String(w || "").match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || ""; }
 
 function syncCookiesJD(pin, ckLine) {
-  if (!pin || !ckLine) return;
+  if (!pin || !ckLine) return false;
   var raw = "[]";
   try { raw = $persistentStore.read("CookiesJD") || "[]"; } catch (_) {}
   var arr; try { arr = JSON.parse(raw); } catch (_) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
-  var hit = false;
+  var hit = false, changed = false;
   for (var i = 0; i < arr.length; i++) {
     if (!arr[i] || typeof arr[i] !== "object") continue;
     var cPin = extractPinFromCookie(arr[i].cookie);
     var wPin = extractPinFromWs(arr[i].wskey);
     if (samePin(cPin, pin) || samePin(wPin, pin)) {
-      arr[i].cookie = ckLine; hit = true; break;
+      if (arr[i].cookie !== ckLine) { arr[i].cookie = ckLine; changed = true; }
+      hit = true; break;
     }
   }
-  if (!hit) arr.push({ cookie: ckLine });
-  try { $persistentStore.write(JSON.stringify(arr), "CookiesJD"); } catch (_) {}
+  if (!hit) { arr.push({ cookie: ckLine }); changed = true; }
+  if (changed) { try { $persistentStore.write(JSON.stringify(arr), "CookiesJD"); } catch (_) {} }
+  return changed;
 }
 
 function syncCookiesWS(pin, wsLine) {
-  if (!wsLine) return;
+  if (!wsLine) return false;
   var raw = "[]";
   try { raw = $persistentStore.read("CookiesJD") || "[]"; } catch (_) {}
   var arr; try { arr = JSON.parse(raw); } catch (_) { arr = []; }
   if (!Array.isArray(arr)) arr = [];
   var wsVal = (wsLine.match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || "";
-  var hit = false;
+  var hit = false, changed = false;
   for (var i = 0; i < arr.length; i++) {
     if (!arr[i] || typeof arr[i] !== "object") continue;
     var cPin = extractPinFromCookie(arr[i].cookie);
@@ -75,10 +77,14 @@ function syncCookiesWS(pin, wsLine) {
     var ew = arr[i].wskey || "";
     var byPin = pin && (samePin(cPin, pin) || samePin(wPin, pin));
     var byWs = wsVal && ew.indexOf("wskey=" + wsVal) >= 0;
-    if (byPin || byWs) { arr[i].wskey = wsLine; hit = true; break; }
+    if (byPin || byWs) {
+      if (arr[i].wskey !== wsLine) { arr[i].wskey = wsLine; changed = true; }
+      hit = true; break;
+    }
   }
-  if (!hit) arr.push({ cookie: "", wskey: wsLine });
-  try { $persistentStore.write(JSON.stringify(arr), "CookiesJD"); } catch (_) {}
+  if (!hit) { arr.push({ cookie: "", wskey: wsLine }); changed = true; }
+  if (changed) { try { $persistentStore.write(JSON.stringify(arr), "CookiesJD"); } catch (_) {} }
+  return changed;
 }
 
 // ==================== 兼容层 ====================
@@ -410,25 +416,48 @@ function pushNtfy(body, title, onOk) {
 (function main() {
   var req = typeof $request !== "undefined" ? $request : {};
   var cookie = (req.headers && (req.headers["Cookie"] || req.headers["cookie"])) || "";
-  var ptPin = (cookie.match(/pt_pin=([^;]+)/) || [])[1] || "";
-  var ptKey = (cookie.match(/pt_key=([^;]+)/) || [])[1] || "";
-  var rawPin = (cookie.match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || "";
-  var wskey = (cookie.match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || "";
+  var ptPin = ((cookie.match(/pt_pin=([^;]+)/) || [])[1] || "").trim();
+  var ptKey = ((cookie.match(/pt_key=([^;]+)/) || [])[1] || "").trim();
+  var rawPin = ((cookie.match(/(?:^|;\s*)pin=([^;]+)/) || [])[1] || "").trim();
+  var wskey = ((cookie.match(/(?:^|;\s*)wskey=([^;]+)/) || [])[1] || "").trim();
   var pin = ptPin || rawPin;
 
-  log("pin=" + (pin || "?") + " pt_key=" + (ptKey ? "有" : "无") + " wskey=" + (wskey ? "有" : "无"));
-  if (!pin) { $done({}); return; }
+  if (!pin || (!ptKey && !wskey)) { $done({}); return; }
+  log("host=" + hostOf(req.url) + " pin=" + dec(pin) + " pt_key=" + (ptKey ? "有" : "无") + " wskey=" + (wskey ? "有" : "无"));
 
-  // BoxJs 短 Cookie 始终同步（本机圈X任务用）
-  if (ptKey && ptPin) syncCookiesJD(pin, "pt_key=" + ptKey + ";pt_pin=" + pin + ";");
+  var ckChanged = false, wsChanged = false;
+  if (ptKey && pin) {
+    var ckPin = ptPin || rawPin;
+    ckChanged = syncCookiesJD(ckPin, "pt_key=" + ptKey + ";pt_pin=" + ckPin + ";");
+  }
+  if (wskey && pin) {
+    var wsPin = rawPin || ptPin;
+    wsChanged = syncCookiesWS(wsPin, "pin=" + wsPin + ";wskey=" + wskey + ";");
+  }
 
-  // 设备指纹：采集 + 跨请求合并
+  // 有新增或更新时弹出通知（按账号+类型 60 秒防抖，避免刷屏）
+  var notified = [];
+  var now0 = nowMs();
+  var pinKey = hash(dec(pin));
+  if (ckChanged) {
+    var ckN = parseInt(pget("jd_noti_ck_" + pinKey)) || 0;
+    if (now0 - ckN > 60000) { pset(String(now0), "jd_noti_ck_" + pinKey); notified.push("pt_key"); }
+  }
+  if (wsChanged) {
+    var wsN = parseInt(pget("jd_noti_ws_" + pinKey)) || 0;
+    if (now0 - wsN > 60000) { pset(String(now0), "jd_noti_ws_" + pinKey); notified.push("wskey"); }
+  }
+  if (notified.length) {
+    doNotify("京东试用领京豆", "凭证获取成功 (" + notified.join(" + ") + ")", "账号: " + dec(pin) + "\n来源: " + hostOf(req.url));
+  }
+
+  ntfyUrl = getNtfyUrl();
+  if (!ntfyUrl) { $done({}); return; }
+
+  // 以下仅在开启 ntfy 外推时执行（Surge 默认禁用）
   var f = mergeDev(pin, collect(req));
 
   var needCk = false, needWs = false, ckLine = "", wsLine = "", wp = "";
-
-  // 决定推什么：设备指纹 REQUIRED 字段凑齐就推完整行，否则先推短 Cookie
-  // （235 端不会把完整行降级成短行；短行到 235 后 JDOOOK 会跳过，等完整行来再补）
   var ua = (f["User-Agent"] || "").replace(/^\s+|\s+$/g, "");
   var miss = missingFull(f);
   var isFull = ua.indexOf("jdapp;") === 0 && miss.length === 0;
@@ -436,18 +465,15 @@ function pushNtfy(body, title, onOk) {
     if (isFull) {
       ckLine = composeFull(f);
     } else {
-      if (ua.indexOf("jdapp;") === 0) log("设备指纹未齐，暂推短CK，等齐再推完整行：" + miss.join(","));
       ckLine = "pt_key=" + ptKey + ";pt_pin=" + pin + ";";
     }
     var now1 = nowMs(), ckLock = parseInt(pget("jd_cklock_" + pin)) || 0;
     var sig = hash(ckLine);
     var lastSig = pget("jd_devsig_" + pin);
     var failAt = parseInt(pget("jd_pushfail_" + pin)) || 0;
-    // 完整行内容没变就不重复推（省 ntfy 流量，235 还有 10 分钟去重）
     if (isFull && sig === lastSig) {
       log("完整指纹未变化，跳过: " + pin);
     } else if (now1 - failAt < 600000) {
-      // 上次推送失败，10 分钟冷却防止失败循环轰 ntfy（限流/断网时保命）
       log("上次推送失败(10 分钟冷却)，跳过: " + pin);
     } else if (sig === lastSig) {
       log("Cookie 未变化，跳过通知: " + pin);
@@ -455,37 +481,23 @@ function pushNtfy(body, title, onOk) {
       pset(String(now1), "jd_cklock_" + pin);
       pset(sig, "jd_devsig_" + pin);
       needCk = true;
-      /* 静默抓取不通知 */
-      log((isFull ? "推送完整指纹" : "推送短CK") + ": " + pin);
-    } else {
-      log("推送锁内(30s)，跳过: " + pin);
     }
   }
 
-  if (wskey && rawPin) {
+  if (wskey && pin) {
     wp = rawPin || ptPin || "unknown";
     wsLine = "pin=" + wp + ";wskey=" + wskey + ";";
-    syncCookiesWS(wp, wsLine);
     var wsLock = parseInt(pget("jd_wslock_" + wp)) || 0;
     var now2 = nowMs();
     var wsSig = hash(wsLine), lastWsSig = pget("jd_wssig_" + wp);
-    if (wsSig === lastWsSig) {
-      log("wskey 未变化，跳过通知: " + wp);
-    } else if (now2 - wsLock > 30000) {
+    if (wsSig !== lastWsSig && now2 - wsLock > 30000) {
       pset(String(now2), "jd_wslock_" + wp);
       pset(wsSig, "jd_wssig_" + wp);
       needWs = true;
-      /* wskey 每请求轮换，静默抓取不通知 */
-      log("推送 wskey: " + wp);
-    } else {
-      log("wskey 推送锁内(30s)，跳过: " + wp);
     }
   }
 
   if (!needCk && !needWs) { $done({}); return; }
-
-  ntfyUrl = getNtfyUrl();
-  if (!ntfyUrl) { log("未配置 JD_NTFY_TOPIC，仅 BoxJs 本地存储"); $done({}); return; }
 
   if (needCk) pushNtfy(ckLine, (isFull ? "JD_device_" : "JD_cookie_") + pin, function () {
     // 完整行只有推送成功才记签名；失败不记，30 秒锁过后自动重试
