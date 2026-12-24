@@ -82,6 +82,22 @@ function httpGet(url, headers, timeout) {
   });
 }
 
+function httpPost(url, headers, body, timeout) {
+  return new Promise((resolve) => {
+    $httpClient.post(
+      { url, headers: headers || {}, body: body || '', timeout: timeout || 15 },
+      (error, response, data) => {
+        resolve({
+          error: error ? String(error) : null,
+          status: response && response.status ? response.status : 0,
+          headers: (response && response.headers) || {},
+          body: data == null ? '' : String(data),
+        });
+      }
+    );
+  });
+}
+
 function parseJson(text) {
   try {
     return JSON.parse(text);
@@ -132,29 +148,37 @@ async function checkLogin(cookie, ua) {
 }
 
 async function doSignBean(cookie, ua) {
-  const url = 'https://api.m.jd.com/client.action?functionId=signBeanIndex&appid=ld';
-  const r = await httpGet(url, {
-    Cookie: cookie,
-    'User-Agent': ua,
-    Accept: 'application/json',
-    Referer: 'https://bean.m.jd.com/bean/signIndex.action',
-  });
+  const url = 'https://api.m.jd.com/client.action';
+  const reqBody =
+    'functionId=signBeanIndex&appid=ld&client=apple&clientVersion=13.0.0&networkType=wifi&body=%7B%22rnVersion%22%3A%223.9%22%2C%22fp%22%3A%22-1%22%7D';
+  const r = await httpPost(
+    url,
+    {
+      Cookie: cookie,
+      'User-Agent': ua,
+      Accept: 'application/json',
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Referer: 'https://bean.m.jd.com/bean/signIndex.action',
+    },
+    reqBody
+  );
   const d = parseJson(r.body);
   if (!d) {
-    return { ok: false, msg: 'HTTP ' + r.status + (r.error ? ' (' + r.error + ')' : ' 响应非 JSON') };
+    return { ok: false, msg: 'HTTP ' + r.status + (r.error ? ' (' + r.error + ')' : ' 响应非 JSON'), raw: r.body.slice(0, 120) };
   }
   const code = String(d.code);
-  if (code === '3') return { ok: false, msg: '未登录 (code=3)' };
+  if (code === '3') return { ok: false, msg: '未登录 (code=3)', raw: r.body.slice(0, 120) };
   if (code === '0' && d.data) {
     const status = String(d.data.status || '');
     const daily = d.data.dailyAward || {};
     const bean = daily.beanAward || {};
     const count = bean.beanCount ? String(bean.beanCount) : '';
-    if (status === '1') return { ok: true, msg: '签到成功' + (count ? ' +' + count + ' 京豆' : '') };
-    if (status === '2') return { ok: true, msg: '今日已签到' };
-    return { ok: true, msg: d.data.title || '状态=' + status };
+    const total = d.data.totalUserBean != null ? String(d.data.totalUserBean) : '';
+    if (status === '1') return { ok: true, msg: '签到成功' + (count ? ' +' + count + ' 京豆' : ''), total };
+    if (status === '2') return { ok: true, msg: '今日已签到', total };
+    return { ok: true, msg: d.data.title || '状态=' + status, total };
   }
-  return { ok: false, msg: d.errorMessage || d.message || 'code=' + code };
+  return { ok: false, msg: d.errorMessage || d.message || 'code=' + code, raw: r.body.slice(0, 160) };
 }
 
 async function main() {
@@ -203,11 +227,12 @@ async function main() {
 
     const name = login.nickname || displayPin;
     const sign = await doSignBean(cookie, ua);
-    console.log('[JD_Bean_Sign] sign result: ' + sign.msg);
+    console.log('[JD_Bean_Sign] sign result: ' + sign.msg + (sign.raw ? ' raw=' + sign.raw : ''));
 
     let line = '【' + name + '】' + sign.msg;
-    if (login.beanNum !== null && login.beanNum !== undefined) {
-      line += ' | 当前京豆: ' + login.beanNum;
+    const totalBeans = login.beanNum !== null && login.beanNum !== undefined ? login.beanNum : sign.total;
+    if (totalBeans !== null && totalBeans !== undefined && totalBeans !== '') {
+      line += ' | 当前京豆: ' + totalBeans;
     }
     lines.push(line);
   }
