@@ -3,8 +3,8 @@
 #!author=mjj0001
 
 [Script]
-京东京豆抓凭证 = type=http-request,pattern=^https?://(api\.m\.jd\.com|me-api\.jd\.com|home\.m\.jd\.com|bean\.m\.jd\.com|pro\.m\.jd\.com)/,timeout=10,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_Bean.js
-京东京豆签到 = type=cron,cronexp="15 8 * * *",wake-system=true,timeout=60,script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_Bean.js
+京东京豆抓凭证 = type=http-request, pattern=^https?://(api\.m\.jd\.com|me-api\.jd\.com|home\.m\.jd\.com|bean\.m\.jd\.com|pro\.m\.jd\.com)/, timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_Bean_Capture.js
+京东京豆签到 = type=cron, cronexp="15 8 * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/JD_Bean_Sign.js
 
 [MITM]
 hostname = %APPEND% api.m.jd.com, me-api.jd.com, home.m.jd.com, bean.m.jd.com, pro.m.jd.com

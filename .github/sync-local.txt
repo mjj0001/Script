@@ -35,4 +35,6 @@ Surge/JD_TrialBeanFinal12.sgmodule
 Surge/JD_TrialBean18.js
 Surge/JD_CaptureFinal3.js
 Surge/JD_Bean.js
+Surge/JD_Bean_Capture.js
+Surge/JD_Bean_Sign.js
 Surge/JD_Bean.sgmodule
