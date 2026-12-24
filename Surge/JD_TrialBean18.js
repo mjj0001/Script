@@ -891,12 +891,14 @@ async function wskeyConvert(pin, wskey, log) {
       try { hs = JSON.stringify(r2.headers || {}); } catch (_) { hs = String(r2.headers); }
     }
     var km = hs.match(/pt_key=([^;,\s"\\]+)/), pm = hs.match(/pt_pin=([^;,\s"\\]+)/);
-    if (!km || !km[1]) {
+    var kv = km && km[1] ? km[1] : '';
+    if (!kv || kv.length < 20 || /^fake/i.test(kv)) {
       var names = (hs.match(/(?:^|[\n,])\s*([A-Za-z0-9_]+)=/g) || []).map(function (s) { return s.replace(/^[\n,\s]+|=$/g, ''); }).join(',');
-      log('appjmp 未下发 pt_key (HTTP ' + r2.status + ', cookies=[' + names + '])');
+      log('appjmp 返回无效 pt_key (HTTP ' + r2.status + ', prefix=' + kv.slice(0, 8) + ', len=' + kv.length + ', cookies=[' + names + '])');
       continue;
     }
-    return 'pt_key=' + km[1] + ';pt_pin=' + (pm && pm[1] ? pm[1] : encPin) + ';';
+    log('appjmp 拿到 pt_key (prefix=' + kv.slice(0, 8) + ', len=' + kv.length + ')');
+    return 'pt_key=' + kv + ';pt_pin=' + (pm && pm[1] ? pm[1] : encPin) + ';';
   } catch (e) { log('wskey 兑换异常: ' + String((e && e.message) || e).slice(0, 70)); continue; }
   }
   return null;
@@ -999,6 +1001,15 @@ async function warmupRiskSession(ck, log) {
   } catch (e) { log('会话预热 behavior 失败: ' + String((e && e.message) || e).slice(0, 50)); }
 }
 
+function joinCookie(ck, sd) {
+  var base = String(ck || '').replace(/;+\s*$/, '');
+  return sd ? (base + '; sdtoken=' + sd) : base;
+}
+function maskKey(ck) {
+  var m = String(ck || '').match(/pt_key=([^;]+)/);
+  var k = m ? m[1] : '';
+  return 'prefix=' + k.slice(0, 8) + ',len=' + k.length;
+}
 // 登录预检：wl=97 = 未登录类拒绝（pt_key 过期）。失效时优先 pt 缓存，再 wskey 兑换。
 async function ensureLogin(cookieStr, pin, log) {
   if (await loginOk(cookieStr)) return cookieStr;
@@ -1006,11 +1017,12 @@ async function ensureLogin(cookieStr, pin, log) {
   if (cached && await loginOk(cached)) { log('pt_key 已失效，改用兑换缓存'); return cached; }
   var wk = wskeyFromStore(pin);
   if (!wk) throw new Error('Cookie 已过期（pt_key 失效，wl=97）：请更新 BoxJS CookiesJD 的 cookie，或配置 wskey 抓取（JD_WSKEYS）后自动兑换');
-  log('pt_key 已失效，用 wskey 兑换新 pt_key…');
+  log('pt_key(' + maskKey(cookieStr) + ') 校验未登录，用 wskey 兑换新 pt_key…');
   var fresh = await wskeyConvert(wk.pin || pin, wk.wskey, log);
   if (!fresh) throw new Error('wskey 兑换 pt_key 失败（wskey 可能也已失效，请重新抓取）');
-  ptSave(pin, fresh);
-  log('wskey 兑换成功，新 pt_key 已缓存（2小时）');
+  var freshOk = await loginOk(fresh);
+  log('新 pt_key(' + maskKey(fresh) + ') 登录校验: ' + (freshOk ? '有效' : '仍未登录(1001)'));
+  if (freshOk) ptSave(pin, fresh);
   return fresh;
 }
 
@@ -1024,9 +1036,9 @@ async function queryTasks(cookieStr, pin, log) {
     var boot = await bootstrapSd();
     if (boot) { sdSave(pin, boot); sd = boot.v; log('风控令牌已引导(basicConfig)'); }
   }
-  var ck = cookieStr + (sd ? '; sdtoken=' + sd : '');
+  var ck = joinCookie(cookieStr, sd);
   var res = await signedPost('qryH5BabelFloors', qBody, h5sign('qryH5BabelFloors', qBody, ck), ck);
-  if (res.sd) { sdSave(pin, res.sd); ck = cookieStr + '; sdtoken=' + res.sd.v; }
+  if (res.sd) { sdSave(pin, res.sd); ck = joinCookie(cookieStr, res.sd.v); }
   // 403 且响应未轮换 token：本地 token 可能已失效，重新引导后重试一次
   if (res.status === 403) {
     // 403：一律用最新令牌重试一次（优先响应轮换的，其次重新引导）
@@ -1036,16 +1048,16 @@ async function queryTasks(cookieStr, pin, log) {
     }
     if (res.sd) {
       sdSave(pin, res.sd);
-      var ck2 = cookieStr + '; sdtoken=' + res.sd.v;
+      var ck2 = joinCookie(cookieStr, res.sd.v);
       res = await signedPost('qryH5BabelFloors', qBody, h5sign('qryH5BabelFloors', qBody, ck2), ck2);
-      if (res.sd) { sdSave(pin, res.sd); ck = cookieStr + '; sdtoken=' + res.sd.v; }
+      if (res.sd) { sdSave(pin, res.sd); ck = joinCookie(cookieStr, res.sd.v); }
     }
   }
   if (res.status === 403) {
     // 换 client.action 路径重试一次：本机规则/WAF 若只针对根路径可绕过
     var resCA = await signedPost('qryH5BabelFloors', qBody, h5sign('qryH5BabelFloors', qBody, ck), ck,
       'https://api.m.jd.com/client.action?' + apiUrl('qryH5BabelFloors').split('?')[1]);
-    if (resCA.sd) { sdSave(pin, resCA.sd); ck = cookieStr + '; sdtoken=' + resCA.sd.v; }
+    if (resCA.sd) { sdSave(pin, resCA.sd); ck = joinCookie(cookieStr, resCA.sd.v); }
     if (resCA.status !== 403) {
       log('client.action 路径可用（根路径被拒）');
       res = resCA;
