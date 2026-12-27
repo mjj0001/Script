@@ -39,3 +39,6 @@ Surge/JD_Bean_Capture.js
 Surge/JD_Bean.sgmodule
 Surge/PDD_CheckIn_v2.js
 Surge/PDD_Manor_v2.js
+Surge/WeatherKit/response.bundle.js
+Surge/WeatherKit/request.bundle.js
+Surge/WeatherKit/iRingo.WeatherKit.sgmodule
