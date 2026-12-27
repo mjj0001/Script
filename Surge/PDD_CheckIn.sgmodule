@@ -6,8 +6,8 @@
 #!arguments-desc=获取CK: 开启后打开拼多多时自动抓取并保存登录凭证；抓到后可关闭。true 开 / false 关\n\n自动签到: 开启后每天按下方签到时间自动打卡；关闭则只做消费券点亮。true 开 / false 关\n\n消费券点亮: 开启后打卡后自动做浏览任务点亮百亿补贴消费券；需先打开一次百亿补贴消费券页抓入口参数。true 开 / false 关\n\n签到小时: 每天几点签到，填 0-23 的数字，默认 8\n\n签到分钟: 每天几分签到，填 0-59 的数字，默认 0（即 08:00）
 
 [Script]
-拼多多抓取CK = type=http-request, pattern=^https:\/\/(?:m\.pinduoduo\.net|api\.pinduoduo\.com\/api|mobile\.yangkeduo\.com)\/, timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_CheckIn.js, argument=PDD_CAPTURE="{{{获取CK}}}"
-拼多多打卡 = type=cron, cronexp="{{{签到分钟}}} {{{签到小时}}} * * *", wake-system=1, timeout=600, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_CheckIn.js, argument=PDD_SIGN="{{{自动签到}}}"&PDD_LIGHT="{{{消费券点亮}}}"
+拼多多抓取CK = type=http-request, pattern=^https:\/\/(?:m\.pinduoduo\.net|api\.pinduoduo\.com\/api|mobile\.yangkeduo\.com)\/, timeout=10, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_CheckIn_v2.js, argument=PDD_CAPTURE="{{{获取CK}}}"
+拼多多打卡 = type=cron, cronexp="{{{签到分钟}}} {{{签到小时}}} * * *", wake-system=1, timeout=600, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/PDD_CheckIn_v2.js, argument=PDD_SIGN="{{{自动签到}}}"&PDD_LIGHT="{{{消费券点亮}}}"
 
 [MITM]
 hostname = %APPEND% m.pinduoduo.net, api.pinduoduo.com, mobile.yangkeduo.com
