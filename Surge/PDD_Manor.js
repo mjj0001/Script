@@ -866,9 +866,9 @@ function hookMain() {
       console.log('[pdd_manor] hook: cookieKeys=' + mergedKeyCount + ', hasAntiToken=' + Boolean(capturedAnti || prevAnti));
     }
 
-    if ((newToken || upgradedToFullCookie || newlyCapturedAnti) && typeof $notify === 'function') {
-      if (newToken) console.log('[pdd_manor] hook: captured new PDDAccessToken');
-      $notify('拼多多果园凭证', '已更新凭证', 'Cookie (' + mergedKeyCount + ' 项) 与风控参数已保存');
+    // 抓凭证静默保存，不弹通知（token 每次进 App 都轮换，通知会刷屏；凭证失效由定时任务报错提醒）
+    if (newToken || upgradedToFullCookie || newlyCapturedAnti) {
+      console.log('[pdd_manor] hook: credential updated silently, cookieKeys=' + mergedKeyCount);
     }
 
     if (tokenVal) {
