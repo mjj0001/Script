@@ -42,3 +42,5 @@ Surge/PDD_Manor_v2.js
 Surge/WeatherKit/response.bundle.js
 Surge/WeatherKit/request.bundle.js
 Surge/WeatherKit/iRingo.WeatherKit.sgmodule
+Surge/TB_TaoJinBi_v2.js
+Surge/TB_TaoJinBi_v2.sgmodule
