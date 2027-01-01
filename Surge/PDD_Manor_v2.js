@@ -866,9 +866,15 @@ function hookMain() {
       console.log('[pdd_manor] hook: cookieKeys=' + mergedKeyCount + ', hasAntiToken=' + Boolean(capturedAnti || prevAnti));
     }
 
-    // 抓凭证静默保存，不弹通知（token 每次进 App 都轮换，通知会刷屏；凭证失效由定时任务报错提醒）
+    // 抓到凭证弹一次通知确认；token 每次进小程序都轮换，限流 6 小时防刷屏。
     if (newToken || upgradedToFullCookie || newlyCapturedAnti) {
-      console.log('[pdd_manor] hook: credential updated silently, cookieKeys=' + mergedKeyCount);
+      console.log('[pdd_manor] hook: credential updated, cookieKeys=' + mergedKeyCount);
+      const now = Date.now();
+      const lastNotifyAt = Number(pget('pdd_manor_ck_notify_at') || 0);
+      if (tokenVal && (!lastNotifyAt || now - lastNotifyAt > 21600000)) {
+        pset('pdd_manor_ck_notify_at', String(now));
+        $notify('拼多多多多果园', '', 'CK 已获取，凭证已保存');
+      }
     }
 
     if (tokenVal) {
