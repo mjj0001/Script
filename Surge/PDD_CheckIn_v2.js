@@ -211,10 +211,27 @@ function pddCaptureRequest(req) {
     const tokenChanged = !!(st.token && st.token !== oldToken);
     if (dirty) {
         st.updatedAt = Date.now();
-        pddSave(st);
         if (tokenChanged) {
             pddLog("CK 已" + (oldToken ? "更新" : "获取") + "，Cookie 项数=" + Object.keys(st.cookies || {}).length + "，anti-token=" + (st.antiToken ? "有" : "无"));
-            // 抓凭证静默保存，不弹通知（token 每次进 App 都轮换，通知会刷屏；失效由打卡任务报错提醒）
+            // 抓到 CK 弹一次通知确认；token 每次进 App 都轮换，按账号限流 6 小时防刷屏，
+            // CK 失效后重新抓到、或换账号时立即通知。
+            const now = Date.now();
+            const uidKey = String(st.uid || "");
+            const shouldNotify = st.ckExpired || st.ckNotifyUid !== uidKey || !st.ckNotifyAt || now - st.ckNotifyAt > 21600000;
+            if (shouldNotify && st.uid) {
+                st.ckNotifyAt = now;
+                st.ckNotifyUid = uidKey;
+                st.ckExpired = false;
+                pddSave(st);
+                pddNotify("CK 已获取", "拼多多凭证已保存，明早自动打卡");
+            } else if (st.ckExpired) {
+                st.ckExpired = false;
+                pddSave(st);
+            } else {
+                pddSave(st);
+            }
+        } else {
+            pddSave(st);
         }
     }
 }
@@ -371,6 +388,8 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(indexRes.json)) {
         pddAuthFailed = true;
+        st.ckExpired = true;
+        pddSave(st);
         pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
         return;
     }
@@ -417,6 +436,8 @@ async function pddSignCron() {
 
     if (pddIsAuthFail(signRes.json)) {
         pddAuthFailed = true;
+        st.ckExpired = true;
+        pddSave(st);
         pddNotify("拼多多 CK 已失效", "请打开拼多多 App 或百亿补贴会员打卡页一次，自动捕获新的 CK");
         return;
     }
