@@ -579,7 +579,7 @@ class Mtop {
   /** 统一构造请求头（带上真机令牌，缺一不可） */
   headers(extra) {
     const h = { "cookie": this.cookie, "accept": "application/json" };
-    if (this.umt && !this.mp) h["x-umt"] = this.umt;
+    if (this.umt) h["x-umt"] = this.umt;
     if (this.utdid) h["x-utdid"] = this.utdid;
     if (this.eleUa) h["x-ele-ua"] = this.eleUa;
     if (this.mp) {
