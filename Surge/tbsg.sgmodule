@@ -17,8 +17,8 @@
 #   argument="mode=draw"   只抽免单；argument="mode=claim" 只领奖补领
 
 [Script]
-淘宝闪购抓包 = type=http-request, pattern=^https://(waimai-guide|tb|h5|guide-acs|acs)\.(ele\.me|m\.taobao\.com)/, requires-body=false, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg.js, timeout=10
-淘宝闪购每日任务 = type=cron, cronexp="30 9 * * *", wake-system=1, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg.js, timeout=600
+淘宝闪购获取CK = type=http-request, pattern=^https://(waimai-guide|tb|h5|guide-acs|acs)\.(ele\.me|m\.taobao\.com)/, requires-body=false, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg_capture.js, timeout=10
+淘宝闪购运行 = type=cron, cronexp="30 9 * * *", wake-system=1, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg_run.js, timeout=600
 
 [MITM]
 hostname = %APPEND% waimai-guide.ele.me, tb.ele.me, h5.ele.me, guide-acs.m.taobao.com, acs.m.taobao.com
