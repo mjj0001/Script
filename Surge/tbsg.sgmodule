@@ -1,0 +1,24 @@
+#!name=淘宝闪购免单+幸运星
+#!desc=淘宝闪购抽免单（ETMD 签到领机会/抽免单卡/任务2602）+ 饿了么幸运星（签到/任务3112/可选夺宝）。单脚本双分支：进淘宝闪购/饿了么页面自动抓包存 CK（弹「CK已获取」，6 小时内不重复弹），每天 9:30 自动签到抽奖做任务并通知汇总。需开启 MITM 并信任证书。夺宝默认关（会消耗幸运星），开启方法见 README。
+#!author=Mist（青龙版原作）/ Surge 移植
+#!category=签到
+
+# 脚本路径说明（二选一，装之前先改好）：
+#   1) 本地脚本（默认）：把 tbsg.js 放到 Surge 的脚本目录（iCloud Drive/Surge/Scripts/ 或 Surge 本地文件），
+#      下面 script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg.js 即按文件名引用。
+#   2) 远程脚本：把 tbsg.js 传到你自己的 GitHub/Gist 后，将两处 script-path 换成 raw 链接，例如
+#      script-path=https://raw.githubusercontent.com/<你的账号>/<仓库>/main/tbsg.js
+#      （占位链接不能直接用，必须替换成你自己的。）
+#
+# 可选 argument（加在 cron 行末尾，逗号分隔）：
+#   argument="lottery=1"   开幸运星夺宝（默认关）
+#   argument="tasks=off"   关任务打点领奖
+#   argument="dry=1"       只读巡检不发写请求
+#   argument="mode=draw"   只抽免单；argument="mode=claim" 只领奖补领
+
+[Script]
+淘宝闪购抓包 = type=http-request, pattern=^https://waimai-guide\.ele\.me/, requires-body=false, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg.js, timeout=10
+淘宝闪购每日任务 = type=cron, cronexp="30 9 * * *", wake-system=1, script-path=https://raw.githubusercontent.com/mjj0001/Script/master/Surge/tbsg.js, timeout=600
+
+[MITM]
+hostname = %APPEND% waimai-guide.ele.me
